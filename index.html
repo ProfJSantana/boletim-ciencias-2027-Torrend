@@ -10,51 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    let supabaseClient = null;
-
-function getSupabaseConfig() {
-  return JSON.parse(localStorage.getItem('boletim_supabase_cfg') || 'null');
-}
-
-function initSupabase() {
-  const cfg = getSupabaseConfig();
-  if (!cfg?.url || !cfg?.anonKey) return null;
-  supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
-  return supabaseClient;
-}
-
-async function salvarNaNuvem(estadoAtual) {
-  const client = supabaseClient || initSupabase();
-  const cfg = getSupabaseConfig();
-  if (!client || !cfg?.chave) return;
-
-  const { error } = await client
-    .from('boletim_estados')
-    .upsert({
-      chave: cfg.chave,
-      dados: estadoAtual,
-      atualizado_em: new Date().toISOString()
-    });
-
-  if (error) throw error;
-}
-
-async function carregarDaNuvem() {
-  const client = supabaseClient || initSupabase();
-  const cfg = getSupabaseConfig();
-  if (!client || !cfg?.chave) return null;
-
-  const { data, error } = await client
-    .from('boletim_estados')
-    .select('dados, atualizado_em')
-    .eq('chave', cfg.chave)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data;
-}
-
-    <style>
+       <style>
         body {
             font-family: 'Inter', sans-serif;
             background-color: #f1f5f9;
