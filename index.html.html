@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boletim de Ciências - 2027</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        /* Estilo de grade fiel à planilha */
+        .sheet-table {
+            border-collapse: collapse;
+            width: 100%;
+            background: #ffffff;
+        }
+        .sheet-table th,
+        .sheet-table td {
+            border: 1px solid #475569;
+            padding: 6px 8px;
+            vertical-align: middle;
+        }
+        .sheet-gray {
+            background-color: #d9d9d9;
+        }
+        .sheet-gray-light {
+            background-color: #ededed;
+        }
+        .sheet-input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 0.875rem;
+        }
+        .sheet-input:focus {
+            background-color: #eff6ff;
+            box-shadow: inset 0 0 0 2px #2563eb;
+            border-radius: 3px;
+        }
+        /* Campos de data com ícone de calendário visível e clicável */
+        input[type="date"] {
+            cursor: pointer;
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.75;
+            padding: 1px;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
+        }
+        .act-col {
+            min-width: 185px;
+            max-width: 240px;
+            white-space: normal;
+            vertical-align: top;
+        }
+        .act-desc-input {
+            width: 100%;
+            min-height: 1.5rem;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 0.75rem;
+            line-height: 1.25rem;
+            resize: none;
+            overflow: hidden;
+            white-space: normal;
+            word-break: break-word;
+            display: block;
+        }
+        .act-desc-input:focus {
+            background-color: #eff6ff;
+            box-shadow: inset 0 0 0 2px #2563eb;
+            border-radius: 3px;
+        }
+        .num-input {
+            width: 68px;
+            text-align: center;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 3px 4px;
+            font-size: 0.85rem;
+            background: #ffffff;
+        }
+        .num-input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+        }
+
+        @media print {
+            @page {
+                size: landscape;
+                margin: 10mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                font-size: 10pt;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .sheet-table th,
+            .sheet-table td {
+                border: 1px solid #000000 !important;
+                padding: 4px 5px !important;
+            }
+            .num-input,
+            .sheet-header-input {
+                border: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+            }
+            .overflow-x-auto {
+                overflow: visible !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Barra Superior de Controle (não sai na impressão) -->
+    <header class="bg-slate-900 text-white shadow no-print sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="file-spreadsheet" class="w-6 h-6 text-emerald-400"></i>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold leading-tight">Boletim de Ciências - 2027</h1>
+                    <p class="text-xs text-slate-300">Salvo automaticamente no navegador (localStorage)</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="addStudent()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg cursor-pointer transition">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span>Adicionar Aluno</span>
+                </button>
+                <button onclick="addActivity()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg cursor-pointer transition">
+                    <i data-lucide="plus-square" class="w-4 h-4"></i>
+                    <span>Nova Atividade</span>
+                </button>
+                <button id="toggle-extra-actions-btn" onclick="toggleExtraActions()" class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg cursor-pointer transition">
+                    <i id="toggle-extra-actions-icon" data-lucide="eye" class="w-4 h-4"></i>
+                    <span id="toggle-extra-actions-label">Mais opções</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Opções extras (ocultas por padrão) -->
+        <div id="extra-actions-bar" class="hidden bg-slate-800/90 border-t border-slate-700 px-4 py-2">
+            <div class="max-w-[1600px] mx-auto flex flex-wrap items-center gap-2">
+                <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>CSV</span>
+                </button>
+                <label class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span>Importar CSV</span>
+                    <input type="file" accept=".csv" onchange="importCSV(event)" class="hidden">
+                </label>
+                <button onclick="exportJSON()" class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                    <span>Backup JSON</span>
+                </button>
+                <label class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                    <span>Restaurar JSON</span>
+                    <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                </label>
+                <button onclick="window.print()" class="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer transition">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    <span>Imprimir</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Seletor / Abas de Múltiplas Turmas -->
+        <div class="bg-slate-800 border-t border-slate-700 px-4 py-2">
+            <div class="max-w-[1600px] mx-auto flex flex-wrap items-center gap-2" id="class-tabs-container"></div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal do Boletim -->
+    <main class="max-w-[1600px] w-full mx-auto p-3 sm:p-6 flex-grow">
+        <div class="bg-white border border-slate-400 shadow-md rounded-md p-4 sm:p-6 print-shadow-none space-y-4">
+
+            <!-- Cabeçalho Editável do Boletim -->
+            <div class="space-y-2">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                    <div class="lg:col-span-8 border border-slate-500 p-3 bg-white text-sm space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <label class="font-bold w-28 shrink-0">ESCOLA:</label>
+                            <input id="hdr-escola" type="text" oninput="updateHeaderField('escola', this.value)" placeholder="Nome da escola" class="sheet-header-input w-full border-b border-dashed border-slate-300 focus:border-blue-600 outline-none px-1">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="font-bold w-28 shrink-0">DISCIPLINA:</label>
+                            <input id="hdr-disciplina" type="text" oninput="updateHeaderField('disciplina', this.value)" class="sheet-header-input w-full border-b border-dashed border-slate-300 focus:border-blue-600 outline-none px-1">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="font-bold w-28 shrink-0">PROFESSOR:</label>
+                            <input id="hdr-professor" type="text" oninput="updateHeaderField('professor', this.value)" class="sheet-header-input w-full border-b border-dashed border-slate-300 focus:border-blue-600 outline-none px-1">
+                        </div>
+                    </div>
+
+                    <!-- Controle Destacado: Total de atividades da unidade -->
+                    <div class="lg:col-span-4 border-2 border-blue-700 bg-blue-50/80 rounded p-3 no-print">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label for="unit-total-activities" class="text-xs sm:text-sm font-bold text-blue-950 flex items-center gap-1.5">
+                                <i data-lucide="calculator" class="w-4 h-4 text-blue-700"></i>
+                                Total de atividades da unidade
+                            </label>
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="stepUnitTotal(-1)" title="Diminuir"
+                                    class="w-7 h-7 flex items-center justify-center rounded bg-blue-700 hover:bg-blue-600 text-white font-bold text-sm cursor-pointer transition">−</button>
+                                <input id="unit-total-activities" type="number" min="1" step="1" value="1"
+                                    oninput="updateUnitTotal(this.value)"
+                                    onchange="updateUnitTotal(this.value)"
+                                    class="w-16 text-center font-extrabold text-base text-blue-950 bg-white border-2 border-blue-600 rounded px-1 py-0.5 focus:outline-none">
+                                <button type="button" onclick="stepUnitTotal(1)" title="Aumentar"
+                                    class="w-7 h-7 flex items-center justify-center rounded bg-blue-700 hover:bg-blue-600 text-white font-bold text-sm cursor-pointer transition">+</button>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
+                            <p class="text-[11px] text-blue-900">
+                                <strong>Av 01 (2,0):</strong> (Pontos × 2) ÷ (<span id="formula-total-acts">1</span> × <span id="formula-max-scale">3</span>) — máx. 2,00.
+                            </p>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="openScaleModal()"
+                                    class="inline-flex items-center gap-1 text-[11px] font-semibold bg-blue-700 hover:bg-blue-600 text-white rounded px-2 py-1 cursor-pointer transition">
+                                    <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+                                    Configurar Escala
+                                </button>
+                                <button type="button" onclick="syncActivityColumns()"
+                                    class="inline-flex items-center gap-1 text-[11px] font-semibold bg-white hover:bg-blue-100 text-blue-900 border border-blue-500 rounded px-2 py-1 cursor-pointer transition">
+                                    <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                    Sincronizar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Título Centralizado -->
+                <h2 id="bulletin-title" class="text-center text-xl sm:text-2xl font-extrabold tracking-wide uppercase pt-3 pb-1 text-slate-900">
+                    BOLETIM DE CIÊNCIAS - 2027
+                </h2>
+            </div>
+
+            <!-- Tabela Fiel à Planilha -->
+            <div class="overflow-x-auto">
+                <table class="sheet-table text-xs sm:text-sm" id="bulletin-table">
+                    <thead id="bulletin-thead"></thead>
+                    <tbody id="bulletin-tbody"></tbody>
+                </table>
+            </div>
+
+            <!-- Legenda / Resumo da Turma -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-600">
+                <div class="flex flex-wrap items-center gap-4">
+                    <span><strong>Aprovado:</strong> Média ≥ 6,0</span>
+                    <span><strong>Recuperação:</strong> Média entre 4,0 e 5,9</span>
+                    <span><strong>Reprovado:</strong> Média &lt; 4,0</span>
+                </div>
+                <div id="class-summary-stats" class="font-semibold text-slate-800"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-lg shadow-lg no-print"></div>
+
+    <!-- Modal de Confirmação -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-lg shadow-xl max-w-sm w-full p-5 space-y-4">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirmar</h3>
+            <p id="confirm-text" class="text-sm text-slate-600"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirm()" class="px-3 py-1.5 rounded border border-slate-300 text-sm cursor-pointer">Cancelar</button>
+                <button id="confirm-ok-btn" class="px-3 py-1.5 rounded bg-red-600 text-white text-sm font-semibold cursor-pointer">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Configurar Escala de Avaliação -->
+    <div id="scale-modal" class="fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 text-blue-700"></i>
+                    Configurar Escala de Atividades
+                </h3>
+                <button onclick="closeScaleModal()" class="text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600">
+                Defina os conceitos e valores numéricos. O maior valor da escala é usado automaticamente no cálculo da <strong>Av 01 (2,0)</strong>.
+            </p>
+            <div id="scale-items-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                <button type="button" onclick="addScaleItem()" class="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded cursor-pointer">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar item
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="resetDefaultScale()" class="text-xs font-medium text-slate-600 hover:text-slate-900 underline cursor-pointer">
+                        Restaurar padrão
+                    </button>
+                    <button type="button" onclick="closeScaleModal()" class="px-3 py-1.5 rounded bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold cursor-pointer">
+                        Concluir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'boletim_ciencias_2027_v1';
+
+        function getDefaultScale() {
+            return [
+                { id: 'nao_fez', label: 'Não fez', value: 0 },
+                { id: 'faltou', label: 'Faltou', value: 0 },
+                { id: 'ruim', label: 'Ruim', value: 1 },
+                { id: 'bom', label: 'Bom', value: 2 },
+                { id: 'otimo', label: 'Ótimo', value: 3 }
+            ];
+        }
+
+        function createDefaultClass(id, name) {
+            return {
+                id,
+                escola: '',
+                disciplina: 'Ciências',
+                professor: 'JANDERSON SANTANA',
+                turma: name,
+                unitTotalActivities: 1,
+                scale: getDefaultScale(),
+                activities: [
+                    {
+                        id: 'act_' + Date.now() + '_1',
+                        code: 'Atividade 01',
+                        description: '',
+                        date: '',
+                        dueDate: ''
+                    }
+                ],
+                students: [
+                    {
+                        id: 'stu_1',
+                        name: '',
+                        delivered: {},
+                        deliveryDates: {},
+                        manualPoints: null,
+                        eval2: '',
+                        eval3: '',
+                        eval4: ''
+                    }
+                ]
+            };
+        }
+
+        let state = {
+            activeClassId: 'turma_1',
+            classes: [createDefaultClass('turma_1', '6º Ano A')]
+        };
+
+        let pendingConfirmCallback = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.classes) && parsed.classes.length > 0) {
+                        state = parsed;
+                        // Migração automática para escala qualitativa/numérica
+                        state.classes.forEach(cls => {
+                            if (!Array.isArray(cls.scale) || cls.scale.length === 0) {
+                                cls.scale = getDefaultScale();
+                            }
+                            if (Array.isArray(cls.students)) {
+                                cls.students.forEach(stu => {
+                                    if (!stu.delivered || typeof stu.delivered !== 'object') {
+                                        stu.delivered = {};
+                                    }
+                                    if (!stu.deliveryDates || typeof stu.deliveryDates !== 'object') {
+                                        stu.deliveryDates = {};
+                                    }
+                                    // Converte antigos booleanos (true/false) para IDs da escala
+                                    Object.keys(stu.delivered).forEach(actId => {
+                                        const val = stu.delivered[actId];
+                                        if (val === true) {
+                                            const maxItem = getMaxScaleItem(cls);
+                                            stu.delivered[actId] = maxItem ? maxItem.id : 'otimo';
+                                        } else if (val === false) {
+                                            stu.delivered[actId] = '';
+                                        }
+                                    });
+                                    if (stu.manualPoints === undefined) {
+                                        stu.manualPoints = null;
+                                    }
+                                });
+                            }
+                        });
+                        if (!state.classes.some(c => c.id === state.activeClassId)) {
+                            state.activeClassId = state.classes[0].id;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error('Erro ao carregar localStorage:', e);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('Erro ao salvar localStorage:', e);
+            }
+        }
+
+        function getActiveClass() {
+            return state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        function openConfirm(title, text, onOk) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-text').textContent = text;
+            pendingConfirmCallback = onOk;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirm() {
+            pendingConfirmCallback = null;
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
+            closeConfirm();
+        });
+
+        // Helpers da Escala
+        function getScale(cls) {
+            return Array.isArray(cls.scale) && cls.scale.length > 0 ? cls.scale : getDefaultScale();
+        }
+
+        function getMaxScaleValue(cls) {
+            const scale = getScale(cls);
+            const vals = scale.map(item => Number(item.value) || 0);
+            return Math.max(0, ...vals);
+        }
+
+        function getMaxScaleItem(cls) {
+            const scale = getScale(cls);
+            return scale.reduce((best, cur) => ((Number(cur.value) || 0) >= (Number(best.value) || 0) ? cur : best), scale[0]);
+        }
+
+        function getScaleItemById(cls, id) {
+            if (!id) return null;
+            return getScale(cls).find(item => item.id === id) || null;
+        }
+
+        function getSelectColorClass(cls, itemId) {
+            if (!itemId) return 'bg-white text-slate-600 border-slate-300';
+            const item = getScaleItemById(cls, itemId);
+            if (!item) return 'bg-white text-slate-600 border-slate-300';
+            const val = Number(item.value) || 0;
+            const maxVal = getMaxScaleValue(cls);
+            if (val <= 0) return 'bg-rose-50 text-rose-800 border-rose-300 font-semibold';
+            if (maxVal > 0 && val >= maxVal) return 'bg-emerald-50 text-emerald-800 border-emerald-400 font-semibold';
+            if (val === 1) return 'bg-amber-50 text-amber-800 border-amber-300 font-semibold';
+            return 'bg-blue-50 text-blue-800 border-blue-300 font-semibold';
+        }
+
+        // Pontos e contagem de atividades entregues (valor > 0)
+        function getActivitySummary(cls, student) {
+            let points = 0;
+            let deliveredCount = 0;
+            cls.activities.forEach(act => {
+                const scaleId = student.delivered && student.delivered[act.id];
+                const item = getScaleItemById(cls, scaleId);
+                if (item) {
+                    const v = Number(item.value) || 0;
+                    points += v;
+                    if (v > 0) deliveredCount++;
+                }
+            });
+            return { points, deliveredCount };
+        }
+
+        function computeEval1(cls, student) {
+            const { points } = getActivitySummary(cls, student);
+            const unitTotal = Math.max(1, parseInt(cls.unitTotalActivities, 10) || 1);
+            const maxScaleVal = getMaxScaleValue(cls);
+            const maxPossible = unitTotal * maxScaleVal;
+            if (maxPossible <= 0) return 0;
+            const raw = (points * 2) / maxPossible;
+            return Math.round(Math.min(2.0, Math.max(0, raw)) * 100) / 100;
+        }
+
+        function computeAverage(cls, student) {
+            const ev1 = computeEval1(cls, student);
+            const ev2 = Math.min(2.0, Math.max(0, parseFloat(student.eval2) || 0));
+            const ev3 = Math.min(2.0, Math.max(0, parseFloat(student.eval3) || 0));
+            const ev4 = Math.min(4.0, Math.max(0, parseFloat(student.eval4) || 0));
+            return { ev1, ev2, ev3, ev4, avg: ev1 + ev2 + ev3 + ev4 };
+        }
+
+        // Modal de Configuração da Escala
+        function openScaleModal() {
+            renderScaleModal();
+            document.getElementById('scale-modal').classList.remove('hidden');
+        }
+
+        function closeScaleModal() {
+            document.getElementById('scale-modal').classList.add('hidden');
+            saveState();
+            renderAll();
+        }
+
+        function renderScaleModal() {
+            const cls = getActiveClass();
+            const scale = getScale(cls);
+            const list = document.getElementById('scale-items-list');
+            list.innerHTML = scale.map(item => `
+                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded p-2">
+                    <input type="text" value="${escapeAttr(item.label)}" onchange="updateScaleItem('${item.id}','label',this.value)" placeholder="Conceito"
+                        class="flex-1 text-xs bg-white border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-blue-600">
+                    <input type="number" step="0.5" min="0" value="${item.value}" onchange="updateScaleItem('${item.id}','value',this.value)"
+                        class="w-16 text-xs text-center bg-white border border-slate-300 rounded px-1 py-1 focus:outline-none focus:border-blue-600">
+                    <button type="button" onclick="removeScaleItem('${item.id}')" title="Remover" class="text-red-600 hover:text-red-800 cursor-pointer p-1">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function updateScaleItem(id, prop, value) {
+            const cls = getActiveClass();
+            const item = getScale(cls).find(i => i.id === id);
+            if (!item) return;
+            if (prop === 'value') {
+                item.value = Math.max(0, parseFloat(value) || 0);
+            } else {
+                item.label = value;
+            }
+            saveState();
+            renderAll();
+        }
+
+        function addScaleItem() {
+            const cls = getActiveClass();
+            if (!Array.isArray(cls.scale)) cls.scale = getDefaultScale();
+            cls.scale.push({
+                id: 'sc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                label: 'Novo',
+                value: getMaxScaleValue(cls) + 1
+            });
+            saveState();
+            renderScaleModal();
+            renderAll();
+        }
+
+        function removeScaleItem(id) {
+            const cls = getActiveClass();
+            if (getScale(cls).length <= 1) {
+                showToast('A escala precisa ter pelo menos 1 opção.');
+                return;
+            }
+            cls.scale = getScale(cls).filter(i => i.id !== id);
+            saveState();
+            renderScaleModal();
+            renderAll();
+        }
+
+        function resetDefaultScale() {
+            const cls = getActiveClass();
+            cls.scale = getDefaultScale();
+            saveState();
+            renderScaleModal();
+            renderAll();
+            showToast('Escala restaurada para o padrão.');
+        }
+
+        // Gerenciamento de turmas
+        function renderClassTabs() {
+            const container = document.getElementById('class-tabs-container');
+            container.innerHTML = '';
+
+            state.classes.forEach(cls => {
+                const active = cls.id === state.activeClassId;
+                const btn = document.createElement('button');
+                btn.className = `px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition ${
+                    active ? 'bg-white text-slate-900 shadow' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                }`;
+                btn.textContent = cls.turma || 'Sem turma';
+                btn.onclick = () => {
+                    state.activeClassId = cls.id;
+                    saveState();
+                    renderAll();
+                };
+                container.appendChild(btn);
+            });
+
+            const addBtn = document.createElement('button');
+            addBtn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white cursor-pointer inline-flex items-center gap-1';
+            addBtn.innerHTML = '<i data-lucide="plus" class="w-3.5 h-3.5"></i> Turma';
+            addBtn.onclick = () => {
+                const idx = state.classes.length + 1;
+                const id = 'turma_' + Date.now();
+                const newCls = createDefaultClass(id, `${idx + 5}º Ano`);
+                state.classes.push(newCls);
+                state.activeClassId = id;
+                saveState();
+                renderAll();
+                showToast('Nova turma criada.');
+            };
+            container.appendChild(addBtn);
+
+            if (state.classes.length > 1) {
+                const delBtn = document.createElement('button');
+                delBtn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold bg-red-900/70 hover:bg-red-800 text-red-100 cursor-pointer ml-auto';
+                delBtn.textContent = 'Excluir turma atual';
+                delBtn.onclick = () => {
+                    const cls = getActiveClass();
+                    openConfirm('Excluir turma', `Deseja remover a turma "${cls.turma}" e todos os seus dados?`, () => {
+                        state.classes = state.classes.filter(c => c.id !== cls.id);
+                        state.activeClassId = state.classes[0].id;
+                        saveState();
+                        renderAll();
+                        showToast('Turma excluída.');
+                    });
+                };
+                container.appendChild(delBtn);
+            }
+
+            lucide.createIcons();
+        }
+
+        function updateHeaderField(field, value) {
+            const cls = getActiveClass();
+            cls[field] = value;
+            saveState();
+            if (field === 'turma') renderClassTabs();
+        }
+
+        function updateUnitTotal(val) {
+            const cls = getActiveClass();
+            const parsed = parseInt(val, 10);
+            const num = Math.max(1, isNaN(parsed) ? 1 : parsed);
+            cls.unitTotalActivities = num;
+            saveState();
+            renderTable();
+        }
+
+        function stepUnitTotal(delta) {
+            const cls = getActiveClass();
+            const current = Math.max(1, parseInt(cls.unitTotalActivities, 10) || 1);
+            const next = Math.max(1, current + delta);
+            cls.unitTotalActivities = next;
+            document.getElementById('unit-total-activities').value = next;
+            saveState();
+            renderTable();
+        }
+
+        function syncActivityColumns() {
+            const cls = getActiveClass();
+            const target = Math.max(1, parseInt(cls.unitTotalActivities, 10) || 1);
+            const current = cls.activities.length;
+
+            if (target === current) {
+                showToast('As colunas já estão sincronizadas.');
+                return;
+            }
+
+            if (target > current) {
+                for (let i = current + 1; i <= target; i++) {
+                    const num = String(i).padStart(2, '0');
+                    cls.activities.push({
+                        id: 'act_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        code: `Atividade ${num}`,
+                        description: '',
+                        date: '',
+                        dueDate: ''
+                    });
+                }
+                saveState();
+                renderTable();
+                showToast(`${target - current} coluna(s) de atividade adicionada(s).`);
+            } else {
+                const toRemove = current - target;
+                openConfirm(
+                    'Reduzir colunas de atividade',
+                    `Isso removerá as últimas ${toRemove} coluna(s) de atividade para igualar o total da unidade (${target}). Deseja continuar?`,
+                    () => {
+                        const removed = cls.activities.splice(target);
+                        cls.students.forEach(s => {
+                            if (s.delivered) {
+                                removed.forEach(a => delete s.delivered[a.id]);
+                            }
+                        });
+                        saveState();
+                        renderTable();
+                        showToast(`${toRemove} coluna(s) removida(s).`);
+                    }
+                );
+            }
+        }
+
+        // Atividades dinâmicas
+        function addActivity() {
+            const cls = getActiveClass();
+            const num = String(cls.activities.length + 1).padStart(2, '0');
+            cls.activities.push({
+                id: 'act_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                code: `Atividade ${num}`,
+                description: '',
+                date: '',
+                dueDate: ''
+            });
+            saveState();
+            renderTable();
+            showToast('Atividade adicionada.');
+        }
+
+        function removeActivity(actId) {
+            const cls = getActiveClass();
+            if (cls.activities.length <= 1) {
+                showToast('Mantenha ao menos 1 atividade.');
+                return;
+            }
+            openConfirm('Remover atividade', 'Deseja remover esta coluna de atividade?', () => {
+                cls.activities = cls.activities.filter(a => a.id !== actId);
+                cls.students.forEach(s => {
+                    if (s.delivered) delete s.delivered[actId];
+                });
+                saveState();
+                renderTable();
+                showToast('Atividade removida.');
+            });
+        }
+
+        function updateActivity(actId, prop, value) {
+            const cls = getActiveClass();
+            const act = cls.activities.find(a => a.id === actId);
+            if (!act) return;
+            act[prop] = value;
+            saveState();
+        }
+
+        // Alunos
+        function addStudent() {
+            const cls = getActiveClass();
+            cls.students.push({
+                id: 'stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name: '',
+                delivered: {},
+                deliveryDates: {},
+                manualPoints: null,
+                eval2: '',
+                eval3: '',
+                eval4: ''
+            });
+            saveState();
+            renderTable();
+        }
+
+        function removeStudent(stuId) {
+            const cls = getActiveClass();
+            openConfirm('Remover aluno', 'Deseja remover este aluno da turma?', () => {
+                cls.students = cls.students.filter(s => s.id !== stuId);
+                saveState();
+                renderTable();
+                showToast('Aluno removido.');
+            });
+        }
+
+        function setActivityGrade(stuId, actId, scaleId) {
+            const cls = getActiveClass();
+            const stu = cls.students.find(s => s.id === stuId);
+            if (!stu) return;
+            if (!stu.delivered) stu.delivered = {};
+            stu.delivered[actId] = scaleId;
+            saveState();
+            renderTable();
+        }
+
+        function setDeliveryDate(stuId, actId, dateVal) {
+            const cls = getActiveClass();
+            const stu = cls.students.find(s => s.id === stuId);
+            if (!stu) return;
+            if (!stu.deliveryDates) stu.deliveryDates = {};
+            stu.deliveryDates[actId] = dateVal;
+            saveState();
+        }
+
+        function updateEval(stuId, field, val) {
+            const cls = getActiveClass();
+            const stu = cls.students.find(s => s.id === stuId);
+            if (!stu) return;
+            const max = field === 'eval4' ? 4.0 : 2.0;
+            if (val === '') {
+                stu[field] = '';
+            } else {
+                const n = Math.min(max, Math.max(0, parseFloat(val) || 0));
+                stu[field] = n;
+            }
+            saveState();
+            renderTable();
+        }
+
+        function renderHeaderInputs() {
+            const cls = getActiveClass();
+            document.getElementById('hdr-escola').value = cls.escola || '';
+            document.getElementById('hdr-disciplina').value = cls.disciplina || 'Ciências';
+            document.getElementById('hdr-professor').value = cls.professor || 'JANDERSON SANTANA';
+            const unitTotal = Math.max(1, parseInt(cls.unitTotalActivities, 10) || 1);
+            document.getElementById('unit-total-activities').value = unitTotal;
+            document.getElementById('formula-total-acts').textContent = unitTotal;
+            document.getElementById('formula-max-scale').textContent = getMaxScaleValue(cls);
+        }
+
+        function renderTable() {
+            const cls = getActiveClass();
+            const thead = document.getElementById('bulletin-thead');
+            const tbody = document.getElementById('bulletin-tbody');
+            const actCount = cls.activities.length;
+            const scale = getScale(cls);
+
+            document.getElementById('formula-total-acts').textContent = Math.max(1, parseInt(cls.unitTotalActivities, 10) || 1);
+            document.getElementById('formula-max-scale').textContent = getMaxScaleValue(cls);
+
+            // Linha 1: Atividade 01, 02...
+            let r1 = '<tr>';
+            r1 += '<th rowspan="4" class="w-10 text-center sheet-gray">#</th>';
+            r1 += '<th rowspan="4" class="min-w-[210px] text-left sheet-gray">Nome</th>';
+            cls.activities.forEach(act => {
+                r1 += `<th class="sheet-gray text-center act-col min-w-[210px]">
+                    <div class="flex items-center justify-between gap-1">
+                        <input type="text" value="${escapeAttr(act.code)}" onchange="updateActivity('${act.id}','code',this.value)" class="sheet-input font-bold text-center">
+                        <button onclick="removeActivity('${act.id}')" title="Remover atividade" class="text-red-700 hover:text-red-900 no-print cursor-pointer">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </th>`;
+            });
+            r1 += '<th rowspan="4" class="sheet-gray text-center w-28">Total / Pontos</th>';
+            r1 += '<th rowspan="4" class="sheet-gray text-center w-24">Av 01<br>(2,0)</th>';
+            r1 += '<th rowspan="4" class="sheet-gray text-center w-24">Av 02<br>(2,0)</th>';
+            r1 += '<th rowspan="4" class="sheet-gray text-center w-24">Av 03<br>(2,0)</th>';
+            r1 += '<th rowspan="4" class="sheet-gray text-center w-24">Av 04<br>(4,0)</th>';
+            r1 += '<th rowspan="4" class="sheet-gray text-center w-24">Média</th>';
+            r1 += '<th rowspan="4" class="sheet-gray text-center w-16 no-print">Ações</th>';
+            r1 += '</tr>';
+
+            // Linha 2: Descrição (quebra de linha automática para não cortar texto)
+            let r2 = '<tr>';
+            cls.activities.forEach(act => {
+                r2 += `<th class="sheet-gray-light text-left font-normal text-xs align-top act-col">
+                    <div class="flex flex-col gap-0.5 w-full">
+                        <span class="italic text-slate-600 text-[11px] leading-tight">Descrição:</span>
+                        <textarea rows="2" oninput="updateActivity('${act.id}','description',this.value); autoResizeTextarea(this);" placeholder="..." class="act-desc-input">${escapeHtml(act.description)}</textarea>
+                    </div>
+                </th>`;
+            });
+            r2 += '</tr>';
+
+            // Linha 3: Data da atividade (empilhado para nunca extrapolar a coluna)
+            let r3 = '<tr>';
+            cls.activities.forEach(act => {
+                r3 += `<th class="sheet-gray-light text-left font-normal text-xs act-col">
+                    <div class="flex flex-col gap-0.5 w-full">
+                        <span class="italic text-slate-600 text-[11px] leading-tight">Data da atividade:</span>
+                        <input type="date" value="${escapeAttr(act.date)}" onclick="openDatePicker(this)" onchange="updateActivity('${act.id}','date',this.value)" class="sheet-input text-xs bg-white/80 border border-slate-300 rounded px-1 py-0.5">
+                    </div>
+                </th>`;
+            });
+            r3 += '</tr>';
+
+            // Linha 4: Data de entrega (empilhado para nunca extrapolar a coluna)
+            let r4 = '<tr>';
+            cls.activities.forEach(act => {
+                r4 += `<th class="sheet-gray-light text-left font-normal text-xs act-col">
+                    <div class="flex flex-col gap-0.5 w-full">
+                        <span class="italic text-slate-600 text-[11px] leading-tight">Data de entrega:</span>
+                        <input type="date" value="${escapeAttr(act.dueDate)}" onclick="openDatePicker(this)" onchange="updateActivity('${act.id}','dueDate',this.value)" class="sheet-input text-xs bg-white/80 border border-slate-300 rounded px-1 py-0.5">
+                    </div>
+                </th>`;
+            });
+            r4 += '</tr>';
+
+            // Linha de TURMA logo acima dos alunos (fiel à planilha)
+            const turmaRow = `<tr>
+                <td colspan="2" class="font-extrabold text-sm bg-white">
+                    <div class="flex items-center gap-2">
+                        <span>TURMA:</span>
+                        <input type="text" value="${escapeAttr(cls.turma)}" oninput="updateHeaderField('turma', this.value)" class="sheet-header-input font-bold w-full">
+                    </div>
+                </td>
+                <td colspan="${actCount + 7}" class="bg-slate-50 text-xs text-slate-500 italic">
+                    Selecione o conceito de cada atividade entregue pela escala configurada.
+                </td>
+            </tr>`;
+
+            thead.innerHTML = r1 + r2 + r3 + r4 + turmaRow;
+
+            // Linhas de alunos
+            let approved = 0, recovery = 0, failed = 0, sumAvg = 0;
+
+            tbody.innerHTML = cls.students.map((stu, idx) => {
+                const { points, deliveredCount } = getActivitySummary(cls, stu);
+                const { ev1, ev2, ev3, ev4, avg } = computeAverage(cls, stu);
+
+                sumAvg += avg;
+                let statusColor = 'bg-emerald-100 text-emerald-900';
+                let statusLabel = 'Aprovado';
+                if (avg >= 6.0) {
+                    approved++;
+                } else if (avg >= 4.0) {
+                    recovery++;
+                    statusColor = 'bg-amber-100 text-amber-900';
+                    statusLabel = 'Rec.';
+                } else {
+                    failed++;
+                    statusColor = 'bg-rose-100 text-rose-900';
+                    statusLabel = 'Rep.';
+                }
+
+                const actCells = cls.activities.map(act => {
+                    const selectedId = (stu.delivered && stu.delivered[act.id]) || '';
+                    const dDate = (stu.deliveryDates && stu.deliveryDates[act.id]) || '';
+                    const colorClass = getSelectColorClass(cls, selectedId);
+                    const optionsHtml = `<option value="">—</option>` + scale.map(sc =>
+                        `<option value="${escapeAttr(sc.id)}" ${sc.id === selectedId ? 'selected' : ''}>${escapeAttr(sc.label)} (${sc.value})</option>`
+                    ).join('');
+                    return `<td class="text-center p-1.5 act-col">
+                        <div class="flex flex-col gap-1 items-center">
+                            <select onchange="setActivityGrade('${stu.id}','${act.id}',this.value)"
+                                class="w-full min-w-[140px] text-xs border rounded px-1.5 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-500 ${colorClass}">
+                                ${optionsHtml}
+                            </select>
+                            <input type="date" value="${escapeAttr(dDate)}" onclick="openDatePicker(this)" onchange="setDeliveryDate('${stu.id}','${act.id}',this.value)"
+                                title="Clique para escolher a data no calendário"
+                                class="w-full text-[10px] text-slate-700 bg-white border border-slate-300 rounded px-1 py-0.5 focus:outline-none focus:border-blue-500">
+                        </div>
+                    </td>`;
+                }).join('');
+
+                return `<tr>
+                    <td class="text-center font-semibold text-slate-700">${idx + 1}</td>
+                    <td>
+                        <input type="text" value="${escapeAttr(stu.name)}" oninput="updateStudentName('${stu.id}', this.value)" placeholder="Nome do aluno" class="sheet-input">
+                    </td>
+                    ${actCells}
+                    <td class="text-center sheet-gray-light">
+                        <div class="font-bold text-slate-900 text-xs">${points} pts</div>
+                        <div class="text-[10px] text-slate-600">(${deliveredCount}/${actCount})</div>
+                    </td>
+                    <td class="text-center sheet-gray font-bold">${ev1.toFixed(2).replace('.', ',')}</td>
+                    <td class="text-center sheet-gray">
+                        <input type="number" min="0" max="2" step="0.1" value="${stu.eval2}" onchange="updateEval('${stu.id}','eval2',this.value)" class="num-input">
+                    </td>
+                    <td class="text-center sheet-gray">
+                        <input type="number" min="0" max="2" step="0.1" value="${stu.eval3}" onchange="updateEval('${stu.id}','eval3',this.value)" class="num-input">
+                    </td>
+                    <td class="text-center sheet-gray">
+                        <input type="number" min="0" max="4" step="0.1" value="${stu.eval4}" onchange="updateEval('${stu.id}','eval4',this.value)" class="num-input">
+                    </td>
+                    <td class="text-center sheet-gray font-extrabold ${statusColor}">
+                        ${formatPt(avg)} <span class="text-[10px] font-semibold">(${statusLabel})</span>
+                    </td>
+                    <td class="text-center no-print">
+                        <button onclick="removeStudent('${stu.id}')" title="Remover aluno" class="text-red-600 hover:text-red-800 cursor-pointer">
+                            <i data-lucide="trash-2" class="w-4 h-4 inline"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            const total = cls.students.length;
+            const classAvg = total > 0 ? sumAvg / total : 0;
+            document.getElementById('class-summary-stats').textContent =
+                `Alunos: ${total} | Média da turma: ${formatPt(classAvg)} | Aprovados: ${approved} | Recuperação: ${recovery} | Reprovados: ${failed}`;
+
+            // Ajusta altura de todas as descrições após renderizar
+            document.querySelectorAll('.act-desc-input').forEach(autoResizeTextarea);
+
+            lucide.createIcons();
+        }
+
+        function updateStudentName(stuId, value) {
+            const cls = getActiveClass();
+            const stu = cls.students.find(s => s.id === stuId);
+            if (stu) {
+                stu.name = value;
+                saveState();
+            }
+        }
+
+        function renderAll() {
+            renderClassTabs();
+            renderHeaderInputs();
+            renderTable();
+        }
+
+        function formatPt(n) {
+            return Number(n || 0).toFixed(1).replace('.', ',');
+        }
+
+        function escapeAttr(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function autoResizeTextarea(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = Math.max(32, el.scrollHeight) + 'px';
+        }
+
+        // Abre o menu suspenso de calendário mensal ao clicar no campo de data
+        function openDatePicker(inputEl) {
+            try {
+                if (inputEl && typeof inputEl.showPicker === 'function') {
+                    inputEl.showPicker();
+                }
+            } catch (e) {
+                // Fallback silencioso para navegadores sem suporte a showPicker()
+            }
+        }
+
+        // Alternar visibilidade das opções extras (CSV, JSON, Imprimir)
+        function toggleExtraActions() {
+            const bar = document.getElementById('extra-actions-bar');
+            const label = document.getElementById('toggle-extra-actions-label');
+            const icon = document.getElementById('toggle-extra-actions-icon');
+            const isHidden = bar.classList.toggle('hidden');
+            label.textContent = isHidden ? 'Mais opções' : 'Ocultar opções';
+            icon.setAttribute('data-lucide', isHidden ? 'eye' : 'eye-off');
+            lucide.createIcons();
+        }
+
+        // Exportar / Importar CSV
+        function exportCSV() {
+            const cls = getActiveClass();
+            const headers = [
+                '#', 'Nome',
+                ...cls.activities.map(a => a.code),
+                'Total de Pontos',
+                'Atividades Entregues',
+                'Av 01 (2,0)', 'Av 02 (2,0)', 'Av 03 (2,0)', 'Av 04 (4,0)', 'Média'
+            ];
+            const rows = cls.students.map((stu, i) => {
+                const { points, deliveredCount } = getActivitySummary(cls, stu);
+                const { ev1, ev2, ev3, ev4, avg } = computeAverage(cls, stu);
+                const actCols = cls.activities.map(a => {
+                    const scId = stu.delivered && stu.delivered[a.id];
+                    const item = getScaleItemById(cls, scId);
+                    return item ? `"${item.label} (${item.value})"` : '""';
+                });
+                return [
+                    i + 1,
+                    `"${(stu.name || '').replace(/"/g, '""')}"`,
+                    ...actCols,
+                    points,
+                    deliveredCount,
+                    ev1.toFixed(2).replace('.', ','),
+                    formatPt(ev2), formatPt(ev3), formatPt(ev4), formatPt(avg)
+                ].join(';');
+            });
+
+            const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `boletim_ciencias_2027_${(cls.turma || 'turma').replace(/\s+/g, '_')}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV exportado.');
+        }
+
+        function importCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const text = reader.result.replace(/^\uFEFF/, '');
+                    const lines = text.split(/\r?\n/).filter(l => l.trim());
+                    if (lines.length < 2) return;
+                    const sep = lines[0].includes(';') ? ';' : ',';
+                    const cls = getActiveClass();
+                    const imported = [];
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+                        const name = cols[1] || '';
+                        const actLen = cls.activities.length;
+                        const delivered = {};
+                        for (let a = 0; a < actLen; a++) {
+                            const v = (cols[2 + a] || '').toLowerCase();
+                            if (v === '1' || v === 'sim' || v === 'x' || v === 'true') {
+                                delivered[cls.activities[a].id] = true;
+                            }
+                        }
+                        const baseIdx = 2 + actLen;
+                        const parseNum = s => s === '' || s === undefined ? '' : parseFloat(s.replace(',', '.'));
+                        imported.push({
+                            id: 'stu_imp_' + Date.now() + '_' + i,
+                            name,
+                            delivered,
+                            manualDelivered: null,
+                            eval2: parseNum(cols[baseIdx + 2]),
+                            eval3: parseNum(cols[baseIdx + 3]),
+                            eval4: parseNum(cols[baseIdx + 4])
+                        });
+                    }
+                    if (imported.length > 0) {
+                        cls.students = imported;
+                        saveState();
+                        renderTable();
+                        showToast(`${imported.length} aluno(s) importado(s) do CSV.`);
+                    }
+                } catch (err) {
+                    showToast('Erro ao importar CSV.');
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+            event.target.value = '';
+        }
+
+        // Backup / Restauração JSON
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'boletim_ciencias_2027_backup.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup JSON salvo.');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(reader.result);
+                    if (parsed && Array.isArray(parsed.classes) && parsed.classes.length > 0) {
+                        state = parsed;
+                        if (!state.classes.some(c => c.id === state.activeClassId)) {
+                            state.activeClassId = state.classes[0].id;
+                        }
+                        saveState();
+                        renderAll();
+                        showToast('Backup JSON restaurado.');
+                    } else {
+                        showToast('Arquivo JSON inválido.');
+                    }
+                } catch (e) {
+                    showToast('Erro ao ler JSON.');
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+            event.target.value = '';
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
