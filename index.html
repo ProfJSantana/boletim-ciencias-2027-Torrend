@@ -152,9 +152,25 @@
       BOLETIM DE CIÊNCIAS - 2027
     </h2>
 
-    <div class="flex items-center gap-2 mb-2 text-sm">
-      <span class="font-bold">TURMA:</span>
-      <input id="classNameInput" type="text" oninput="renameActiveClass(this.value)" class="font-bold text-base border-b border-slate-300 focus:border-blue-600 outline-none px-1" />
+    <!-- Turma e Pesquisa -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-sm">
+      <div class="flex items-center gap-2">
+        <span class="font-bold">TURMA:</span>
+        <input id="classNameInput" type="text" oninput="renameActiveClass(this.value)" class="font-bold text-base border-b border-slate-300 focus:border-blue-600 outline-none px-1" />
+      </div>
+
+      <div class="no-print flex items-center gap-2">
+        <input
+          id="studentSearchInput"
+          type="search"
+          placeholder="Buscar aluno..."
+          oninput="setStudentSearch(this.value)"
+          class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs sm:text-sm outline-none focus:border-blue-600"
+        />
+        <button onclick="clearStudentSearch()" class="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-xs font-medium">
+          Limpar
+        </button>
+      </div>
     </div>
 
     <!-- Tabela Responsiva -->
@@ -167,6 +183,20 @@
 
     <div id="scaleLegend" class="mt-3 text-[11px] text-slate-600 flex flex-wrap gap-2"></div>
   </main>
+
+  <!-- Modal Resumo do Aluno -->
+  <div id="studentModal" class="no-print fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-800 text-slate-100 border border-slate-700 rounded-xl w-full max-w-lg p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 id="studentModalTitle" class="text-base font-bold">Resumo do Aluno</h3>
+          <p id="studentModalSubtitle" class="text-xs text-slate-400"></p>
+        </div>
+        <button onclick="closeStudentModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div id="studentModalBody" class="space-y-3 text-xs max-h-[70vh] overflow-y-auto"></div>
+    </div>
+  </div>
 
   <!-- Modal Configurar Escala -->
   <div id="scaleModal" class="no-print fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
@@ -232,6 +262,31 @@
 
     let supabaseClient = null;
     let cloudTimer = null;
+    let studentSearchQuery = '';
+
+    function normalizeText(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    function sortStudentsAlphabetically(cls) {
+      if (!cls || !Array.isArray(cls.students)) return;
+      cls.students.sort((a, b) => {
+        const na = normalizeText(a.name);
+        const nb = normalizeText(b.name);
+        if (!na && !nb) return 0;
+        if (!na) return 1;
+        if (!nb) return -1;
+        return na.localeCompare(nb, 'pt-BR', { sensitivity: 'base' });
+      });
+    }
+
+    function sortAllClasses() {
+      (state.classes || []).forEach(sortStudentsAlphabetically);
+    }
 
     function createEmptyClass(name) {
       return {
@@ -267,6 +322,7 @@
         const parsed = JSON.parse(raw);
         if (!parsed.classes || !parsed.classes.length) return defaultState();
         if (!parsed.scale || !parsed.scale.length) parsed.scale = JSON.parse(JSON.stringify(DEFAULT_SCALE));
+        parsed.classes.forEach(sortStudentsAlphabetically);
         return parsed;
       } catch {
         return defaultState();
@@ -309,6 +365,18 @@
     function autoResize(el) {
       el.style.height = 'auto';
       el.style.height = el.scrollHeight + 'px';
+    }
+
+    function setStudentSearch(val) {
+      studentSearchQuery = val || '';
+      render();
+    }
+
+    function clearStudentSearch() {
+      studentSearchQuery = '';
+      const inp = document.getElementById('studentSearchInput');
+      if (inp) inp.value = '';
+      render();
     }
 
     function renderClassTabs() {
@@ -454,7 +522,7 @@
       const av3 = parseFloat(String(student.av3 || '').replace(',', '.')) || 0;
       const av4 = parseFloat(String(student.av4 || '').replace(',', '.')) || 0;
       const media = av1 + av2 + av3 + av4;
-      return { points, delivered, av1, media };
+      return { points, delivered, av1, av2, av3, av4, media };
     }
 
     function fmt(n) {
@@ -463,11 +531,17 @@
 
     function render() {
       const cls = getActiveClass();
+      sortStudentsAlphabetically(cls);
+
       document.getElementById('metaEscola').value = state.meta.escola || '';
       document.getElementById('metaDisciplina').value = state.meta.disciplina || '';
       document.getElementById('metaProfessor').value = state.meta.professor || '';
       document.getElementById('classNameInput').value = cls.name || '';
       document.getElementById('unitTotalInput').value = cls.unitTotal || 1;
+      const searchInput = document.getElementById('studentSearchInput');
+      if (searchInput && searchInput.value !== studentSearchQuery) {
+        searchInput.value = studentSearchQuery;
+      }
       renderClassTabs();
 
       const thead = document.getElementById('tableHead');
@@ -491,7 +565,7 @@
         <th rowspan="4" class="w-20 text-center text-xs">Av 03<br/>(2,0)</th>
         <th rowspan="4" class="w-20 text-center text-xs">Av 04<br/>(4,0)</th>
         <th rowspan="4" class="w-20 text-center text-xs">Média</th>
-        <th rowspan="4" class="no-print w-8 text-center text-xs"></th>
+        <th rowspan="4" class="no-print w-14 text-center text-xs">Ações</th>
       </tr>`;
 
       let h2 = `<tr class="bg-slate-50">`;
@@ -523,41 +597,63 @@
 
       thead.innerHTML = h1 + h2 + h3 + h4;
 
+      const query = normalizeText(studentSearchQuery);
+      const filtered = cls.students
+        .map((st, idx) => ({ st, realIndex: idx + 1 }))
+        .filter(({ st }) => !query || normalizeText(st.name).includes(query));
+
       let rows = '';
-      cls.students.forEach((st, idx) => {
-        const stats = computeStudentStats(st, cls);
-        rows += `<tr>
-          <td class="text-center font-semibold text-xs">${idx + 1}</td>
-          <td><input type="text" value="${escapeAttr(st.name)}" placeholder="Nome do aluno" oninput="updateStudentField('${st.id}','name',this.value)" class="w-full outline-none bg-transparent text-xs sm:text-sm" /></td>`;
+      if (!filtered.length) {
+        const colSpan = cls.activities.length + 8;
+        rows = `<tr><td colspan="${colSpan}" class="text-center py-4 text-slate-500 text-xs">Nenhum aluno encontrado para "${escapeHtml(studentSearchQuery)}".</td></tr>`;
+      } else {
+        filtered.forEach(({ st, realIndex }) => {
+          const stats = computeStudentStats(st, cls);
+          rows += `<tr>
+            <td class="text-center font-semibold text-xs">${realIndex}</td>
+            <td>
+              <input
+                type="text"
+                value="${escapeAttr(st.name)}"
+                placeholder="Nome do aluno"
+                oninput="updateStudentField('${st.id}','name',this.value,false)"
+                onchange="updateStudentField('${st.id}','name',this.value,true)"
+                class="w-full outline-none bg-transparent text-xs sm:text-sm"
+              />
+            </td>`;
 
-        cls.activities.forEach(act => {
-          const rec = st.records?.[act.id] || { scaleIndex: '', date: '' };
-          const selectedItem = rec.scaleIndex !== '' && rec.scaleIndex !== undefined ? state.scale[Number(rec.scaleIndex)] : null;
-          const bg = selectedItem ? selectedItem.color : '#ffffff';
-          const fg = selectedItem ? selectedItem.text : '#0f172a';
-          let opts = `<option value="">— Selecionar —</option>`;
-          state.scale.forEach((item, sIdx) => {
-            const sel = String(rec.scaleIndex) === String(sIdx) ? 'selected' : '';
-            opts += `<option value="${sIdx}" ${sel}>${escapeHtml(item.label)} (${item.value})</option>`;
+          cls.activities.forEach(act => {
+            const rec = st.records?.[act.id] || { scaleIndex: '', date: '' };
+            const selectedItem = rec.scaleIndex !== '' && rec.scaleIndex !== undefined ? state.scale[Number(rec.scaleIndex)] : null;
+            const bg = selectedItem ? selectedItem.color : '#ffffff';
+            const fg = selectedItem ? selectedItem.text : '#0f172a';
+            let opts = `<option value="">— Selecionar —</option>`;
+            state.scale.forEach((item, sIdx) => {
+              const sel = String(rec.scaleIndex) === String(sIdx) ? 'selected' : '';
+              opts += `<option value="${sIdx}" ${sel}>${escapeHtml(item.label)} (${item.value})</option>`;
+            });
+            rows += `<td class="act-col p-1">
+              <select onchange="updateRecord('${st.id}','${act.id}','scaleIndex',this.value)" style="background:${bg}; color:${fg};" class="w-full rounded border border-slate-300 text-[11px] font-semibold px-1 py-0.5 mb-1 outline-none">
+                ${opts}
+              </select>
+              <input type="date" value="${escapeAttr(rec.date || '')}" onclick="openPickerSafe(this)" onchange="updateRecord('${st.id}','${act.id}','date',this.value)" />
+            </td>`;
           });
-          rows += `<td class="act-col p-1">
-            <select onchange="updateRecord('${st.id}','${act.id}','scaleIndex',this.value)" style="background:${bg}; color:${fg};" class="w-full rounded border border-slate-300 text-[11px] font-semibold px-1 py-0.5 mb-1 outline-none">
-              ${opts}
-            </select>
-            <input type="date" value="${escapeAttr(rec.date || '')}" onclick="openPickerSafe(this)" onchange="updateRecord('${st.id}','${act.id}','date',this.value)" />
-          </td>`;
-        });
 
-        rows += `
-          <td class="text-center text-xs font-semibold" id="pts_${st.id}">${stats.points} pts<br/><span class="text-[10px] text-slate-500">(${stats.delivered}/${cls.activities.length})</span></td>
-          <td class="eval-readonly text-xs" id="av1_${st.id}">${fmt(stats.av1)}</td>
-          <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(st.av2)}" oninput="updateStudentField('${st.id}','av2',this.value)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
-          <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(st.av3)}" oninput="updateStudentField('${st.id}','av3',this.value)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
-          <td class="p-0"><input type="number" step="0.1" min="0" max="4" value="${escapeAttr(st.av4)}" oninput="updateStudentField('${st.id}','av4',this.value)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
-          <td class="eval-readonly text-xs font-bold" id="med_${st.id}">${fmt(stats.media)}</td>
-          <td class="no-print text-center"><button onclick="removeStudent('${st.id}')" class="text-red-500 hover:text-red-700 font-bold" title="Excluir aluno">×</button></td>
-        </tr>`;
-      });
+          rows += `
+            <td class="text-center text-xs font-semibold" id="pts_${st.id}">${stats.points} pts<br/><span class="text-[10px] text-slate-500">(${stats.delivered}/${cls.activities.length})</span></td>
+            <td class="eval-readonly text-xs" id="av1_${st.id}">${fmt(stats.av1)}</td>
+            <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(st.av2)}" oninput="updateStudentField('${st.id}','av2',this.value,false)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
+            <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(st.av3)}" oninput="updateStudentField('${st.id}','av3',this.value,false)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
+            <td class="p-0"><input type="number" step="0.1" min="0" max="4" value="${escapeAttr(st.av4)}" oninput="updateStudentField('${st.id}','av4',this.value,false)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
+            <td class="eval-readonly text-xs font-bold" id="med_${st.id}">${fmt(stats.media)}</td>
+            <td class="no-print text-center whitespace-nowrap">
+              <button onclick="openStudentModal('${st.id}', ${realIndex})" class="text-blue-600 hover:text-blue-800 px-1" title="Detalhes do aluno">🔍</button>
+              <button onclick="removeStudent('${st.id}')" class="text-red-500 hover:text-red-700 font-bold px-1" title="Excluir aluno">×</button>
+            </td>
+          </tr>`;
+        });
+      }
       tbody.innerHTML = rows;
 
       document.querySelectorAll('.desc-textarea').forEach(autoResize);
@@ -574,11 +670,19 @@
       if (act) { act[field] = value; saveState(); }
     }
 
-    function updateStudentField(stId, field, value) {
+    function updateStudentField(stId, field, value, commitSort = false) {
       const cls = getActiveClass();
       const st = cls.students.find(s => s.id === stId);
       if (!st) return;
       st[field] = value;
+
+      if (field === 'name' && commitSort) {
+        sortStudentsAlphabetically(cls);
+        saveState();
+        render();
+        return;
+      }
+
       saveState();
       refreshStudentRow(st, cls);
     }
@@ -603,6 +707,52 @@
       if (ptsEl) ptsEl.innerHTML = `${stats.points} pts<br/><span class="text-[10px] text-slate-500">(${stats.delivered}/${cls.activities.length})</span>`;
       if (av1El) av1El.textContent = fmt(stats.av1);
       if (medEl) medEl.textContent = fmt(stats.media);
+    }
+
+    function openStudentModal(stId, realIndex) {
+      const cls = getActiveClass();
+      const st = cls.students.find(s => s.id === stId);
+      if (!st) return;
+      const stats = computeStudentStats(st, cls);
+
+      document.getElementById('studentModalTitle').textContent = st.name || `Aluno #${realIndex}`;
+      document.getElementById('studentModalSubtitle').textContent = `Turma: ${cls.name} • Chamada #${realIndex}`;
+
+      const actItems = cls.activities.map(act => {
+        const rec = st.records?.[act.id] || { scaleIndex: '', date: '' };
+        const item = rec.scaleIndex !== '' && rec.scaleIndex !== undefined ? state.scale[Number(rec.scaleIndex)] : null;
+        const badge = item
+          ? `<span class="px-2 py-0.5 rounded font-semibold" style="background:${item.color}; color:${item.text};">${escapeHtml(item.label)} (${item.value})</span>`
+          : `<span class="text-slate-400">Sem lançamento</span>`;
+        const dt = rec.date ? ` • Entrega: ${escapeHtml(rec.date)}` : '';
+        return `<div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-700 rounded px-3 py-2">
+          <div>
+            <div class="font-semibold text-white">${escapeHtml(act.title)}</div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(act.desc || 'Sem descrição')}${dt}</div>
+          </div>
+          <div>${badge}</div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('studentModalBody').innerHTML = `
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Pontos</div><div class="font-bold text-sm">${stats.points}</div></div>
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 01</div><div class="font-bold text-sm">${fmt(stats.av1)}</div></div>
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 02</div><div class="font-bold text-sm">${fmt(stats.av2)}</div></div>
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 03</div><div class="font-bold text-sm">${fmt(stats.av3)}</div></div>
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 04</div><div class="font-bold text-sm">${fmt(stats.av4)}</div></div>
+          <div class="bg-emerald-950 rounded p-2 border border-emerald-700"><div class="text-[10px] text-emerald-300">Média</div><div class="font-bold text-sm text-emerald-300">${fmt(stats.media)}</div></div>
+        </div>
+        <div class="space-y-1.5">${actItems}</div>
+      `;
+
+      document.getElementById('studentModal').classList.remove('hidden');
+      document.getElementById('studentModal').classList.add('flex');
+    }
+
+    function closeStudentModal() {
+      document.getElementById('studentModal').classList.add('hidden');
+      document.getElementById('studentModal').classList.remove('flex');
     }
 
     function escapeHtml(str) {
@@ -677,6 +827,7 @@
           const name = (cols[1] || cols[0] || '').trim();
           if (name) cls.students.push({ id: 's_' + Date.now() + '_' + i, name, records: {}, av2: '', av3: '', av4: '' });
         }
+        sortStudentsAlphabetically(cls);
         saveState();
         render();
       };
@@ -697,6 +848,7 @@
           const data = JSON.parse(String(reader.result || ''));
           if (!data.classes) throw new Error('Formato inválido');
           state = data;
+          sortAllClasses();
           saveState();
           render();
           alert('Backup restaurado com sucesso!');
@@ -821,6 +973,7 @@
           return;
         }
         state = res.dados;
+        sortAllClasses();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         render();
         msg.textContent = 'Dados carregados da nuvem!';
