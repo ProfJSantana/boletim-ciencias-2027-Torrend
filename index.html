@@ -73,7 +73,7 @@
         <button onclick="addStudent()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition">
           + Adicionar Aluno
         </button>
-        <button onclick="addActivity()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition">
+        <button id="btnNewActivity" onclick="addActivity()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition">
           + Nova Atividade
         </button>
         <button id="toggleMoreBtn" onclick="toggleMoreOptions()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm font-medium transition">
@@ -132,7 +132,7 @@
         </div>
       </div>
 
-      <div class="no-print flex flex-col sm:items-end justify-center gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+      <div id="unitControlsBox" class="no-print flex flex-col sm:items-end justify-center gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold text-slate-700">Total de atividades da unidade:</span>
           <button onclick="changeUnitTotal(-1)" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold text-slate-800">−</button>
@@ -148,9 +148,12 @@
       </div>
     </div>
 
-    <h2 class="text-center text-base sm:text-lg font-extrabold tracking-wide border-y-2 border-slate-800 py-1 mb-3">
+    <h2 id="sheetTitle" class="text-center text-base sm:text-lg font-extrabold tracking-wide border-y-2 border-slate-800 py-1 mb-3">
       BOLETIM DE CIÊNCIAS - 2027
     </h2>
+
+    <!-- Abas de Unidades (1ª, 2ª, 3ª e Média Final) -->
+    <div id="unitTabs" class="no-print flex flex-wrap items-center gap-1.5 mb-3 pb-2 border-b border-slate-200"></div>
 
     <!-- Turma e Pesquisa -->
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-sm">
@@ -260,9 +263,18 @@
       { label: 'Ótimo', value: 3, color: '#dcfce7', text: '#166534' }
     ];
 
+    const UNIT_KEYS = ['u1', 'u2', 'u3'];
+    const UNIT_LABELS = {
+      u1: '1ª Unidade',
+      u2: '2ª Unidade',
+      u3: '3ª Unidade',
+      final: 'Média Final'
+    };
+
     let supabaseClient = null;
     let cloudTimer = null;
     let studentSearchQuery = '';
+    let activeUnit = 'u1'; // 'u1' | 'u2' | 'u3' | 'final'
 
     function normalizeText(str) {
       return String(str || '')
@@ -270,6 +282,64 @@
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim();
+    }
+
+    function createEmptyUnitData(prefix) {
+      return {
+        unitTotal: 2,
+        activities: [
+          { id: `${prefix}_a1`, title: 'Atividade 01', desc: '', date: '', dueDate: '' },
+          { id: `${prefix}_a2`, title: 'Atividade 02', desc: '', date: '', dueDate: '' }
+        ]
+      };
+    }
+
+    function createEmptyStudentUnit() {
+      return { records: {}, av2: '', av3: '', av4: '' };
+    }
+
+    function ensureClassStructure(cls) {
+      if (!cls.units) {
+        cls.units = {
+          u1: {
+            unitTotal: Math.max(1, Number(cls.unitTotal) || 2),
+            activities: Array.isArray(cls.activities) && cls.activities.length
+              ? cls.activities
+              : createEmptyUnitData('u1').activities
+          },
+          u2: createEmptyUnitData('u2'),
+          u3: createEmptyUnitData('u3')
+        };
+      } else {
+        UNIT_KEYS.forEach(uk => {
+          if (!cls.units[uk]) cls.units[uk] = createEmptyUnitData(uk);
+          if (!Array.isArray(cls.units[uk].activities) || !cls.units[uk].activities.length) {
+            cls.units[uk].activities = createEmptyUnitData(uk).activities;
+          }
+          cls.units[uk].unitTotal = Math.max(1, Number(cls.units[uk].unitTotal) || 1);
+        });
+      }
+
+      if (!Array.isArray(cls.students)) cls.students = [];
+      cls.students.forEach(st => {
+        if (!st.units) {
+          st.units = {
+            u1: {
+              records: st.records || {},
+              av2: st.av2 ?? '',
+              av3: st.av3 ?? '',
+              av4: st.av4 ?? ''
+            },
+            u2: createEmptyStudentUnit(),
+            u3: createEmptyStudentUnit()
+          };
+        } else {
+          UNIT_KEYS.forEach(uk => {
+            if (!st.units[uk]) st.units[uk] = createEmptyStudentUnit();
+            if (!st.units[uk].records) st.units[uk].records = {};
+          });
+        }
+      });
     }
 
     function sortStudentsAlphabetically(cls) {
@@ -285,24 +355,28 @@
     }
 
     function sortAllClasses() {
-      (state.classes || []).forEach(sortStudentsAlphabetically);
+      (state.classes || []).forEach(cls => {
+        ensureClassStructure(cls);
+        sortStudentsAlphabetically(cls);
+      });
     }
 
     function createEmptyClass(name) {
-      return {
+      const cls = {
         id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name,
-        unitTotal: 2,
-        activities: [
-          { id: 'a1', title: 'Atividade 01', desc: '', date: '', dueDate: '' },
-          { id: 'a2', title: 'Atividade 02', desc: '', date: '', dueDate: '' }
-        ],
+        units: {
+          u1: createEmptyUnitData('u1'),
+          u2: createEmptyUnitData('u2'),
+          u3: createEmptyUnitData('u3')
+        },
         students: [
-          { id: 's1', name: '', records: {}, av2: '', av3: '', av4: '' },
-          { id: 's2', name: '', records: {}, av2: '', av3: '', av4: '' },
-          { id: 's3', name: '', records: {}, av2: '', av3: '', av4: '' }
+          { id: 's1', name: '', units: { u1: createEmptyStudentUnit(), u2: createEmptyStudentUnit(), u3: createEmptyStudentUnit() } },
+          { id: 's2', name: '', units: { u1: createEmptyStudentUnit(), u2: createEmptyStudentUnit(), u3: createEmptyStudentUnit() } },
+          { id: 's3', name: '', units: { u1: createEmptyStudentUnit(), u2: createEmptyStudentUnit(), u3: createEmptyStudentUnit() } }
         ]
       };
+      return cls;
     }
 
     function defaultState() {
@@ -322,7 +396,10 @@
         const parsed = JSON.parse(raw);
         if (!parsed.classes || !parsed.classes.length) return defaultState();
         if (!parsed.scale || !parsed.scale.length) parsed.scale = JSON.parse(JSON.stringify(DEFAULT_SCALE));
-        parsed.classes.forEach(sortStudentsAlphabetically);
+        parsed.classes.forEach(cls => {
+          ensureClassStructure(cls);
+          sortStudentsAlphabetically(cls);
+        });
         return parsed;
       } catch {
         return defaultState();
@@ -332,7 +409,21 @@
     let state = loadState();
 
     function getActiveClass() {
-      return state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
+      const cls = state.classes.find(c => c.id === state.activeClassId) || state.classes[0];
+      ensureClassStructure(cls);
+      return cls;
+    }
+
+    function getUnitData(cls, uk = activeUnit) {
+      ensureClassStructure(cls);
+      return cls.units[uk] || cls.units.u1;
+    }
+
+    function getStudentUnit(st, uk = activeUnit) {
+      if (!st.units) st.units = { u1: createEmptyStudentUnit(), u2: createEmptyStudentUnit(), u3: createEmptyStudentUnit() };
+      if (!st.units[uk]) st.units[uk] = createEmptyStudentUnit();
+      if (!st.units[uk].records) st.units[uk].records = {};
+      return st.units[uk];
     }
 
     function getMaxScaleValue() {
@@ -426,6 +517,28 @@
       container.appendChild(addBtn);
     }
 
+    function renderUnitTabs() {
+      const container = document.getElementById('unitTabs');
+      const items = [
+        { key: 'u1', label: '1ª Unidade' },
+        { key: 'u2', label: '2ª Unidade' },
+        { key: 'u3', label: '3ª Unidade' },
+        { key: 'final', label: '📊 Média Final' }
+      ];
+      container.innerHTML = items.map(it => {
+        const isActive = activeUnit === it.key;
+        const base = it.key === 'final'
+          ? (isActive ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100')
+          : (isActive ? 'bg-slate-800 text-white border-slate-800' : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200');
+        return `<button onclick="switchUnit('${it.key}')" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition ${base}">${it.label}</button>`;
+      }).join('');
+    }
+
+    function switchUnit(uk) {
+      activeUnit = uk;
+      render();
+    }
+
     function updateMeta() {
       state.meta.escola = document.getElementById('metaEscola').value;
       state.meta.disciplina = document.getElementById('metaDisciplina').value;
@@ -441,72 +554,106 @@
     }
 
     function changeUnitTotal(delta) {
+      if (activeUnit === 'final') return;
       const cls = getActiveClass();
-      cls.unitTotal = Math.max(1, (Number(cls.unitTotal) || 1) + delta);
+      const unit = getUnitData(cls, activeUnit);
+      unit.unitTotal = Math.max(1, (Number(unit.unitTotal) || 1) + delta);
       saveState();
       render();
     }
 
     function setUnitTotal(val) {
+      if (activeUnit === 'final') return;
       const cls = getActiveClass();
-      cls.unitTotal = Math.max(1, parseInt(val, 10) || 1);
+      const unit = getUnitData(cls, activeUnit);
+      unit.unitTotal = Math.max(1, parseInt(val, 10) || 1);
       saveState();
       render();
     }
 
     function syncActivityColumns() {
+      if (activeUnit === 'final') return;
       const cls = getActiveClass();
-      const target = Math.max(1, Number(cls.unitTotal) || 1);
-      if (target > cls.activities.length) {
-        while (cls.activities.length < target) {
-          const n = cls.activities.length + 1;
-          cls.activities.push({ id: 'a_' + Date.now() + '_' + n, title: `Atividade ${String(n).padStart(2, '0')}`, desc: '', date: '', dueDate: '' });
+      const unit = getUnitData(cls, activeUnit);
+      const target = Math.max(1, Number(unit.unitTotal) || 1);
+      if (target > unit.activities.length) {
+        while (unit.activities.length < target) {
+          const n = unit.activities.length + 1;
+          unit.activities.push({
+            id: `${activeUnit}_a_` + Date.now() + '_' + n,
+            title: `Atividade ${String(n).padStart(2, '0')}`,
+            desc: '',
+            date: '',
+            dueDate: ''
+          });
         }
-      } else if (target < cls.activities.length) {
-        if (!confirm(`Remover as últimas ${cls.activities.length - target} coluna(s) de atividade?`)) return;
-        cls.activities = cls.activities.slice(0, target);
+      } else if (target < unit.activities.length) {
+        if (!confirm(`Remover as últimas ${unit.activities.length - target} coluna(s) de atividade desta unidade?`)) return;
+        unit.activities = unit.activities.slice(0, target);
       }
       saveState();
       render();
     }
 
     function addActivity() {
+      if (activeUnit === 'final') {
+        activeUnit = 'u1';
+      }
       const cls = getActiveClass();
-      const n = cls.activities.length + 1;
-      cls.activities.push({ id: 'a_' + Date.now() + '_' + n, title: `Atividade ${String(n).padStart(2, '0')}`, desc: '', date: '', dueDate: '' });
-      if (cls.activities.length > cls.unitTotal) cls.unitTotal = cls.activities.length;
+      const unit = getUnitData(cls, activeUnit);
+      const n = unit.activities.length + 1;
+      unit.activities.push({
+        id: `${activeUnit}_a_` + Date.now() + '_' + n,
+        title: `Atividade ${String(n).padStart(2, '0')}`,
+        desc: '',
+        date: '',
+        dueDate: ''
+      });
+      if (unit.activities.length > unit.unitTotal) unit.unitTotal = unit.activities.length;
       saveState();
       render();
     }
 
     function removeActivity(actId) {
       const cls = getActiveClass();
-      if (cls.activities.length <= 1) { alert('Mantenha pelo menos uma atividade.'); return; }
+      const unit = getUnitData(cls, activeUnit);
+      if (unit.activities.length <= 1) { alert('Mantenha pelo menos uma atividade.'); return; }
       if (!confirm('Excluir esta coluna de atividade?')) return;
-      cls.activities = cls.activities.filter(a => a.id !== actId);
+      unit.activities = unit.activities.filter(a => a.id !== actId);
       saveState();
       render();
     }
 
     function addStudent() {
       const cls = getActiveClass();
-      cls.students.push({ id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: '', records: {}, av2: '', av3: '', av4: '' });
+      cls.students.push({
+        id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name: '',
+        units: {
+          u1: createEmptyStudentUnit(),
+          u2: createEmptyStudentUnit(),
+          u3: createEmptyStudentUnit()
+        }
+      });
       saveState();
       render();
     }
 
     function removeStudent(studentId) {
       const cls = getActiveClass();
+      if (!confirm('Excluir este aluno de todas as unidades?')) return;
       cls.students = cls.students.filter(s => s.id !== studentId);
       saveState();
       render();
     }
 
-    function computeStudentStats(student, cls) {
+    function computeUnitStats(student, cls, uk) {
+      const unit = getUnitData(cls, uk);
+      const stUnit = getStudentUnit(student, uk);
       let points = 0;
       let delivered = 0;
-      cls.activities.forEach(act => {
-        const rec = student.records?.[act.id];
+      unit.activities.forEach(act => {
+        const rec = stUnit.records?.[act.id];
         if (!rec || rec.scaleIndex === '' || rec.scaleIndex === undefined) return;
         const item = state.scale[Number(rec.scaleIndex)];
         if (item) {
@@ -515,18 +662,28 @@
           if (v > 0) delivered += 1;
         }
       });
-      const unitTotal = Math.max(1, Number(cls.unitTotal) || 1);
+      const unitTotal = Math.max(1, Number(unit.unitTotal) || 1);
       const maxScale = getMaxScaleValue();
       const av1 = Math.min(2, (points * 2) / (unitTotal * maxScale));
-      const av2 = parseFloat(String(student.av2 || '').replace(',', '.')) || 0;
-      const av3 = parseFloat(String(student.av3 || '').replace(',', '.')) || 0;
-      const av4 = parseFloat(String(student.av4 || '').replace(',', '.')) || 0;
+      const av2 = parseFloat(String(stUnit.av2 || '').replace(',', '.')) || 0;
+      const av3 = parseFloat(String(stUnit.av3 || '').replace(',', '.')) || 0;
+      const av4 = parseFloat(String(stUnit.av4 || '').replace(',', '.')) || 0;
       const media = av1 + av2 + av3 + av4;
       return { points, delivered, av1, av2, av3, av4, media };
     }
 
+    function computeFinalStats(student, cls) {
+      const s1 = computeUnitStats(student, cls, 'u1');
+      const s2 = computeUnitStats(student, cls, 'u2');
+      const s3 = computeUnitStats(student, cls, 'u3');
+      const mediaFinal = (s1.media + s2.media + s3.media) / 3;
+      const situacao = mediaFinal >= 5 ? 'Aprovado' : 'Recuperação';
+      return { m1: s1.media, m2: s2.media, m3: s3.media, mediaFinal, situacao };
+    }
+
+    // Formatação com exatamente 1 casa decimal
     function fmt(n) {
-      return Number(n || 0).toFixed(2).replace('.', ',');
+      return Number(n || 0).toFixed(1).replace('.', ',');
     }
 
     function render() {
@@ -537,20 +694,48 @@
       document.getElementById('metaDisciplina').value = state.meta.disciplina || '';
       document.getElementById('metaProfessor').value = state.meta.professor || '';
       document.getElementById('classNameInput').value = cls.name || '';
-      document.getElementById('unitTotalInput').value = cls.unitTotal || 1;
       const searchInput = document.getElementById('studentSearchInput');
       if (searchInput && searchInput.value !== studentSearchQuery) {
         searchInput.value = studentSearchQuery;
       }
-      renderClassTabs();
 
+      renderClassTabs();
+      renderUnitTabs();
+
+      const unitControlsBox = document.getElementById('unitControlsBox');
+      const btnNewActivity = document.getElementById('btnNewActivity');
+      const sheetTitle = document.getElementById('sheetTitle');
+      const legend = document.getElementById('scaleLegend');
+
+      if (activeUnit === 'final') {
+        unitControlsBox.classList.add('hidden');
+        btnNewActivity.classList.add('hidden');
+        sheetTitle.textContent = 'BOLETIM DE CIÊNCIAS - 2027 — MÉDIA FINAL E SITUAÇÃO';
+        renderFinalTable(cls);
+        legend.innerHTML = `<span class="font-bold">Critério:</span>
+          <span class="px-2 py-0.5 rounded font-semibold bg-emerald-100 text-emerald-800">Aprovado: Média Final ≥ 5,0</span>
+          <span class="px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">Recuperação: Média Final &lt; 5,0</span>`;
+      } else {
+        unitControlsBox.classList.remove('hidden');
+        btnNewActivity.classList.remove('hidden');
+        const unit = getUnitData(cls, activeUnit);
+        document.getElementById('unitTotalInput').value = unit.unitTotal || 1;
+        sheetTitle.textContent = `BOLETIM DE CIÊNCIAS - 2027 — ${UNIT_LABELS[activeUnit].toUpperCase()}`;
+        renderUnitTable(cls, unit);
+        legend.innerHTML = '<span class="font-bold">Escala:</span> ' + state.scale.map(i =>
+          `<span class="px-2 py-0.5 rounded font-semibold" style="background:${i.color}; color:${i.text};">${escapeHtml(i.label)} (${i.value})</span>`
+        ).join('');
+      }
+    }
+
+    function renderUnitTable(cls, unit) {
       const thead = document.getElementById('tableHead');
       const tbody = document.getElementById('tableBody');
 
       let h1 = `<tr class="bg-slate-200">
         <th rowspan="4" class="w-8 text-center">#</th>
         <th rowspan="4" class="min-w-[180px] text-center">Nome</th>`;
-      cls.activities.forEach(act => {
+      unit.activities.forEach(act => {
         h1 += `<th class="act-col bg-slate-200 text-center">
           <div class="flex items-center justify-between gap-1">
             <input type="text" value="${escapeAttr(act.title)}" onchange="updateActField('${act.id}','title',this.value)" class="font-bold text-xs bg-transparent w-full text-center outline-none" />
@@ -569,7 +754,7 @@
       </tr>`;
 
       let h2 = `<tr class="bg-slate-50">`;
-      cls.activities.forEach(act => {
+      unit.activities.forEach(act => {
         h2 += `<th class="act-col text-left font-normal p-1">
           <div class="text-[10px] italic text-slate-600 font-semibold">Descrição:</div>
           <textarea class="desc-textarea" rows="1" placeholder="Descrever..." oninput="autoResize(this); updateActField('${act.id}','desc',this.value)">${escapeHtml(act.desc || '')}</textarea>
@@ -578,7 +763,7 @@
       h2 += `</tr>`;
 
       let h3 = `<tr class="bg-slate-50">`;
-      cls.activities.forEach(act => {
+      unit.activities.forEach(act => {
         h3 += `<th class="act-col text-left font-normal p-1">
           <div class="text-[10px] italic text-slate-600 font-semibold mb-0.5">Data da atividade:</div>
           <input type="date" value="${escapeAttr(act.date || '')}" onclick="openPickerSafe(this)" onchange="updateActField('${act.id}','date',this.value)" />
@@ -587,7 +772,7 @@
       h3 += `</tr>`;
 
       let h4 = `<tr class="bg-slate-50">`;
-      cls.activities.forEach(act => {
+      unit.activities.forEach(act => {
         h4 += `<th class="act-col text-left font-normal p-1">
           <div class="text-[10px] italic text-slate-600 font-semibold mb-0.5">Data de entrega:</div>
           <input type="date" value="${escapeAttr(act.dueDate || '')}" onclick="openPickerSafe(this)" onchange="updateActField('${act.id}','dueDate',this.value)" />
@@ -604,11 +789,12 @@
 
       let rows = '';
       if (!filtered.length) {
-        const colSpan = cls.activities.length + 8;
+        const colSpan = unit.activities.length + 8;
         rows = `<tr><td colspan="${colSpan}" class="text-center py-4 text-slate-500 text-xs">Nenhum aluno encontrado para "${escapeHtml(studentSearchQuery)}".</td></tr>`;
       } else {
         filtered.forEach(({ st, realIndex }) => {
-          const stats = computeStudentStats(st, cls);
+          const stUnit = getStudentUnit(st, activeUnit);
+          const stats = computeUnitStats(st, cls, activeUnit);
           rows += `<tr>
             <td class="text-center font-semibold text-xs">${realIndex}</td>
             <td>
@@ -616,14 +802,14 @@
                 type="text"
                 value="${escapeAttr(st.name)}"
                 placeholder="Nome do aluno"
-                oninput="updateStudentField('${st.id}','name',this.value,false)"
-                onchange="updateStudentField('${st.id}','name',this.value,true)"
+                oninput="updateStudentName('${st.id}',this.value,false)"
+                onchange="updateStudentName('${st.id}',this.value,true)"
                 class="w-full outline-none bg-transparent text-xs sm:text-sm"
               />
             </td>`;
 
-          cls.activities.forEach(act => {
-            const rec = st.records?.[act.id] || { scaleIndex: '', date: '' };
+          unit.activities.forEach(act => {
+            const rec = stUnit.records?.[act.id] || { scaleIndex: '', date: '' };
             const selectedItem = rec.scaleIndex !== '' && rec.scaleIndex !== undefined ? state.scale[Number(rec.scaleIndex)] : null;
             const bg = selectedItem ? selectedItem.color : '#ffffff';
             const fg = selectedItem ? selectedItem.text : '#0f172a';
@@ -641,11 +827,11 @@
           });
 
           rows += `
-            <td class="text-center text-xs font-semibold" id="pts_${st.id}">${stats.points} pts<br/><span class="text-[10px] text-slate-500">(${stats.delivered}/${cls.activities.length})</span></td>
+            <td class="text-center text-xs font-semibold" id="pts_${st.id}">${stats.points} pts<br/><span class="text-[10px] text-slate-500">(${stats.delivered}/${unit.activities.length})</span></td>
             <td class="eval-readonly text-xs" id="av1_${st.id}">${fmt(stats.av1)}</td>
-            <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(st.av2)}" oninput="updateStudentField('${st.id}','av2',this.value,false)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
-            <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(st.av3)}" oninput="updateStudentField('${st.id}','av3',this.value,false)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
-            <td class="p-0"><input type="number" step="0.1" min="0" max="4" value="${escapeAttr(st.av4)}" oninput="updateStudentField('${st.id}','av4',this.value,false)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
+            <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(stUnit.av2)}" oninput="updateStudentGrade('${st.id}','av2',this.value)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
+            <td class="p-0"><input type="number" step="0.1" min="0" max="2" value="${escapeAttr(stUnit.av3)}" oninput="updateStudentGrade('${st.id}','av3',this.value)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
+            <td class="p-0"><input type="number" step="0.1" min="0" max="4" value="${escapeAttr(stUnit.av4)}" oninput="updateStudentGrade('${st.id}','av4',this.value)" class="w-full text-center py-1 outline-none bg-transparent text-xs" /></td>
             <td class="eval-readonly text-xs font-bold" id="med_${st.id}">${fmt(stats.media)}</td>
             <td class="no-print text-center whitespace-nowrap">
               <button onclick="openStudentModal('${st.id}', ${realIndex})" class="text-blue-600 hover:text-blue-800 px-1" title="Detalhes do aluno">🔍</button>
@@ -655,56 +841,122 @@
         });
       }
       tbody.innerHTML = rows;
-
       document.querySelectorAll('.desc-textarea').forEach(autoResize);
+    }
 
-      const legend = document.getElementById('scaleLegend');
-      legend.innerHTML = '<span class="font-bold">Escala:</span> ' + state.scale.map(i =>
-        `<span class="px-2 py-0.5 rounded font-semibold" style="background:${i.color}; color:${i.text};">${escapeHtml(i.label)} (${i.value})</span>`
-      ).join('');
+    function renderFinalTable(cls) {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+
+      thead.innerHTML = `<tr class="bg-slate-200">
+        <th class="w-8 text-center">#</th>
+        <th class="min-w-[220px] text-left">Nome</th>
+        <th class="w-28 text-center">1ª Unidade</th>
+        <th class="w-28 text-center">2ª Unidade</th>
+        <th class="w-28 text-center">3ª Unidade</th>
+        <th class="w-28 text-center">Média Final</th>
+        <th class="w-36 text-center">Situação</th>
+        <th class="no-print w-16 text-center">Ações</th>
+      </tr>`;
+
+      const query = normalizeText(studentSearchQuery);
+      const filtered = cls.students
+        .map((st, idx) => ({ st, realIndex: idx + 1 }))
+        .filter(({ st }) => !query || normalizeText(st.name).includes(query));
+
+      let rows = '';
+      if (!filtered.length) {
+        rows = `<tr><td colspan="8" class="text-center py-4 text-slate-500 text-xs">Nenhum aluno encontrado para "${escapeHtml(studentSearchQuery)}".</td></tr>`;
+      } else {
+        filtered.forEach(({ st, realIndex }) => {
+          const fin = computeFinalStats(st, cls);
+          const approved = fin.mediaFinal >= 5;
+          const badgeClass = approved
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+            : 'bg-amber-100 text-amber-800 border-amber-300';
+          rows += `<tr>
+            <td class="text-center font-semibold text-xs">${realIndex}</td>
+            <td>
+              <input
+                type="text"
+                value="${escapeAttr(st.name)}"
+                placeholder="Nome do aluno"
+                oninput="updateStudentName('${st.id}',this.value,false)"
+                onchange="updateStudentName('${st.id}',this.value,true)"
+                class="w-full outline-none bg-transparent text-xs sm:text-sm"
+              />
+            </td>
+            <td class="text-center text-xs font-semibold">${fmt(fin.m1)}</td>
+            <td class="text-center text-xs font-semibold">${fmt(fin.m2)}</td>
+            <td class="text-center text-xs font-semibold">${fmt(fin.m3)}</td>
+            <td class="eval-readonly text-xs font-bold">${fmt(fin.mediaFinal)}</td>
+            <td class="text-center">
+              <span class="inline-block px-2.5 py-0.5 rounded-full border text-xs font-bold ${badgeClass}">${fin.situacao}</span>
+            </td>
+            <td class="no-print text-center whitespace-nowrap">
+              <button onclick="openStudentModal('${st.id}', ${realIndex})" class="text-blue-600 hover:text-blue-800 px-1" title="Detalhes do aluno">🔍</button>
+              <button onclick="removeStudent('${st.id}')" class="text-red-500 hover:text-red-700 font-bold px-1" title="Excluir aluno">×</button>
+            </td>
+          </tr>`;
+        });
+      }
+      tbody.innerHTML = rows;
     }
 
     function updateActField(actId, field, value) {
+      if (activeUnit === 'final') return;
       const cls = getActiveClass();
-      const act = cls.activities.find(a => a.id === actId);
+      const unit = getUnitData(cls, activeUnit);
+      const act = unit.activities.find(a => a.id === actId);
       if (act) { act[field] = value; saveState(); }
     }
 
-    function updateStudentField(stId, field, value, commitSort = false) {
+    function updateStudentName(stId, value, commitSort = false) {
       const cls = getActiveClass();
       const st = cls.students.find(s => s.id === stId);
       if (!st) return;
-      st[field] = value;
-
-      if (field === 'name' && commitSort) {
+      st.name = value;
+      if (commitSort) {
         sortStudentsAlphabetically(cls);
         saveState();
         render();
         return;
       }
+      saveState();
+    }
 
+    function updateStudentGrade(stId, field, value) {
+      if (activeUnit === 'final') return;
+      const cls = getActiveClass();
+      const st = cls.students.find(s => s.id === stId);
+      if (!st) return;
+      const stUnit = getStudentUnit(st, activeUnit);
+      stUnit[field] = value;
       saveState();
       refreshStudentRow(st, cls);
     }
 
     function updateRecord(stId, actId, field, value) {
+      if (activeUnit === 'final') return;
       const cls = getActiveClass();
       const st = cls.students.find(s => s.id === stId);
       if (!st) return;
-      if (!st.records) st.records = {};
-      if (!st.records[actId]) st.records[actId] = { scaleIndex: '', date: '' };
-      st.records[actId][field] = value;
+      const stUnit = getStudentUnit(st, activeUnit);
+      if (!stUnit.records[actId]) stUnit.records[actId] = { scaleIndex: '', date: '' };
+      stUnit.records[actId][field] = value;
       saveState();
       if (field === 'scaleIndex') render();
       else refreshStudentRow(st, cls);
     }
 
     function refreshStudentRow(st, cls) {
-      const stats = computeStudentStats(st, cls);
+      if (activeUnit === 'final') return;
+      const unit = getUnitData(cls, activeUnit);
+      const stats = computeUnitStats(st, cls, activeUnit);
       const ptsEl = document.getElementById('pts_' + st.id);
       const av1El = document.getElementById('av1_' + st.id);
       const medEl = document.getElementById('med_' + st.id);
-      if (ptsEl) ptsEl.innerHTML = `${stats.points} pts<br/><span class="text-[10px] text-slate-500">(${stats.delivered}/${cls.activities.length})</span>`;
+      if (ptsEl) ptsEl.innerHTML = `${stats.points} pts<br/><span class="text-[10px] text-slate-500">(${stats.delivered}/${unit.activities.length})</span>`;
       if (av1El) av1El.textContent = fmt(stats.av1);
       if (medEl) medEl.textContent = fmt(stats.media);
     }
@@ -713,39 +965,59 @@
       const cls = getActiveClass();
       const st = cls.students.find(s => s.id === stId);
       if (!st) return;
-      const stats = computeStudentStats(st, cls);
+      const fin = computeFinalStats(st, cls);
 
       document.getElementById('studentModalTitle').textContent = st.name || `Aluno #${realIndex}`;
       document.getElementById('studentModalSubtitle').textContent = `Turma: ${cls.name} • Chamada #${realIndex}`;
 
-      const actItems = cls.activities.map(act => {
-        const rec = st.records?.[act.id] || { scaleIndex: '', date: '' };
-        const item = rec.scaleIndex !== '' && rec.scaleIndex !== undefined ? state.scale[Number(rec.scaleIndex)] : null;
-        const badge = item
-          ? `<span class="px-2 py-0.5 rounded font-semibold" style="background:${item.color}; color:${item.text};">${escapeHtml(item.label)} (${item.value})</span>`
-          : `<span class="text-slate-400">Sem lançamento</span>`;
-        const dt = rec.date ? ` • Entrega: ${escapeHtml(rec.date)}` : '';
-        return `<div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-700 rounded px-3 py-2">
-          <div>
-            <div class="font-semibold text-white">${escapeHtml(act.title)}</div>
-            <div class="text-[11px] text-slate-400">${escapeHtml(act.desc || 'Sem descrição')}${dt}</div>
-          </div>
-          <div>${badge}</div>
+      const sitClass = fin.mediaFinal >= 5 ? 'text-emerald-300 border-emerald-700 bg-emerald-950' : 'text-amber-300 border-amber-700 bg-amber-950';
+
+      const unitsSummary = `
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">1ª Unid.</div><div class="font-bold text-sm">${fmt(fin.m1)}</div></div>
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">2ª Unid.</div><div class="font-bold text-sm">${fmt(fin.m2)}</div></div>
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">3ª Unid.</div><div class="font-bold text-sm">${fmt(fin.m3)}</div></div>
+          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Média Final</div><div class="font-bold text-sm">${fmt(fin.mediaFinal)}</div></div>
+          <div class="rounded p-2 border ${sitClass}"><div class="text-[10px]">Situação</div><div class="font-bold text-xs">${fin.situacao}</div></div>
         </div>`;
-      }).join('');
 
-      document.getElementById('studentModalBody').innerHTML = `
-        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Pontos</div><div class="font-bold text-sm">${stats.points}</div></div>
-          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 01</div><div class="font-bold text-sm">${fmt(stats.av1)}</div></div>
-          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 02</div><div class="font-bold text-sm">${fmt(stats.av2)}</div></div>
-          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 03</div><div class="font-bold text-sm">${fmt(stats.av3)}</div></div>
-          <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 04</div><div class="font-bold text-sm">${fmt(stats.av4)}</div></div>
-          <div class="bg-emerald-950 rounded p-2 border border-emerald-700"><div class="text-[10px] text-emerald-300">Média</div><div class="font-bold text-sm text-emerald-300">${fmt(stats.media)}</div></div>
-        </div>
-        <div class="space-y-1.5">${actItems}</div>
-      `;
+      let detailHtml = '';
+      if (activeUnit !== 'final') {
+        const unit = getUnitData(cls, activeUnit);
+        const stUnit = getStudentUnit(st, activeUnit);
+        const stats = computeUnitStats(st, cls, activeUnit);
+        const actItems = unit.activities.map(act => {
+          const rec = stUnit.records?.[act.id] || { scaleIndex: '', date: '' };
+          const item = rec.scaleIndex !== '' && rec.scaleIndex !== undefined ? state.scale[Number(rec.scaleIndex)] : null;
+          const badge = item
+            ? `<span class="px-2 py-0.5 rounded font-semibold" style="background:${item.color}; color:${item.text};">${escapeHtml(item.label)} (${item.value})</span>`
+            : `<span class="text-slate-400">Sem lançamento</span>`;
+          const dt = rec.date ? ` • Entrega: ${escapeHtml(rec.date)}` : '';
+          return `<div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-700 rounded px-3 py-2">
+            <div>
+              <div class="font-semibold text-white">${escapeHtml(act.title)}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(act.desc || 'Sem descrição')}${dt}</div>
+            </div>
+            <div>${badge}</div>
+          </div>`;
+        }).join('');
 
+        detailHtml = `
+          <div class="pt-2 border-t border-slate-700">
+            <div class="font-bold text-slate-200 mb-2">Detalhes — ${UNIT_LABELS[activeUnit]}</div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center mb-2">
+              <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Pontos</div><div class="font-bold text-sm">${stats.points}</div></div>
+              <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 01</div><div class="font-bold text-sm">${fmt(stats.av1)}</div></div>
+              <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 02</div><div class="font-bold text-sm">${fmt(stats.av2)}</div></div>
+              <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 03</div><div class="font-bold text-sm">${fmt(stats.av3)}</div></div>
+              <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Av 04</div><div class="font-bold text-sm">${fmt(stats.av4)}</div></div>
+              <div class="bg-slate-900 rounded p-2 border border-slate-700"><div class="text-[10px] text-slate-400">Média</div><div class="font-bold text-sm">${fmt(stats.media)}</div></div>
+            </div>
+            <div class="space-y-1.5">${actItems}</div>
+          </div>`;
+      }
+
+      document.getElementById('studentModalBody').innerHTML = unitsSummary + detailHtml;
       document.getElementById('studentModal').classList.remove('hidden');
       document.getElementById('studentModal').classList.add('flex');
     }
@@ -800,19 +1072,42 @@
 
     function exportCSV() {
       const cls = getActiveClass();
-      const headers = ['#', 'Nome', ...cls.activities.map(a => a.title), 'Pontos', 'Av 01', 'Av 02', 'Av 03', 'Av 04', 'Media'];
+      if (activeUnit === 'final') {
+        const headers = ['#', 'Nome', '1ª Unidade', '2ª Unidade', '3ª Unidade', 'Média Final', 'Situação'];
+        const lines = [headers.join(';')];
+        cls.students.forEach((st, idx) => {
+          const fin = computeFinalStats(st, cls);
+          lines.push([idx + 1, st.name, fmt(fin.m1), fmt(fin.m2), fmt(fin.m3), fmt(fin.mediaFinal), fin.situacao].join(';'));
+        });
+        downloadBlob('\uFEFF' + lines.join('\n'), `boletim_${cls.name.replace(/\s+/g, '_')}_media_final.csv`, 'text/csv;charset=utf-8;');
+        return;
+      }
+
+      const unit = getUnitData(cls, activeUnit);
+      const headers = ['#', 'Nome', ...unit.activities.map(a => a.title), 'Pontos', 'Av 01', 'Av 02', 'Av 03', 'Av 04', 'Media'];
       const lines = [headers.join(';')];
       cls.students.forEach((st, idx) => {
-        const stats = computeStudentStats(st, cls);
-        const acts = cls.activities.map(a => {
-          const rec = st.records?.[a.id];
+        const stUnit = getStudentUnit(st, activeUnit);
+        const stats = computeUnitStats(st, cls, activeUnit);
+        const acts = unit.activities.map(a => {
+          const rec = stUnit.records?.[a.id];
           if (!rec || rec.scaleIndex === '' || rec.scaleIndex === undefined) return '';
           const item = state.scale[Number(rec.scaleIndex)];
           return item ? `${item.label} (${item.value})` : '';
         });
-        lines.push([idx + 1, st.name, ...acts, stats.points, fmt(stats.av1), st.av2 || '', st.av3 || '', st.av4 || '', fmt(stats.media)].join(';'));
+        lines.push([
+          idx + 1,
+          st.name,
+          ...acts,
+          stats.points,
+          fmt(stats.av1),
+          stUnit.av2 !== '' ? fmt(stats.av2) : '',
+          stUnit.av3 !== '' ? fmt(stats.av3) : '',
+          stUnit.av4 !== '' ? fmt(stats.av4) : '',
+          fmt(stats.media)
+        ].join(';'));
       });
-      downloadBlob('\uFEFF' + lines.join('\n'), `boletim_${cls.name.replace(/\s+/g, '_')}.csv`, 'text/csv;charset=utf-8;');
+      downloadBlob('\uFEFF' + lines.join('\n'), `boletim_${cls.name.replace(/\s+/g, '_')}_${activeUnit}.csv`, 'text/csv;charset=utf-8;');
     }
 
     function importCSV(event) {
@@ -825,7 +1120,13 @@
         for (let i = 1; i < lines.length; i++) {
           const cols = lines[i].split(';');
           const name = (cols[1] || cols[0] || '').trim();
-          if (name) cls.students.push({ id: 's_' + Date.now() + '_' + i, name, records: {}, av2: '', av3: '', av4: '' });
+          if (name) {
+            cls.students.push({
+              id: 's_' + Date.now() + '_' + i,
+              name,
+              units: { u1: createEmptyStudentUnit(), u2: createEmptyStudentUnit(), u3: createEmptyStudentUnit() }
+            });
+          }
         }
         sortStudentsAlphabetically(cls);
         saveState();
@@ -988,3 +1289,4 @@
   </script>
 </body>
 </html>
+        
